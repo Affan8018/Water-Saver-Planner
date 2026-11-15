@@ -73,12 +73,22 @@ def _parse_json(text):
     return json.loads(text[start:end + 1])
 
 
+def _llm_error_message(response, error):
+    detail = response.text[:200] if response is not None else str(error)
+    for secret in (GROQ_KEY, GEMINI_KEY):
+        if secret:
+            detail = detail.replace(secret, "[redacted]")
+    status = f"HTTP {response.status_code}" if response is not None else type(error).__name__
+    return f"{status}: {detail}"
+
+
 def call_llm(prompt):
     """Returns (parsed_json_or_None, info). info says which provider worked or why none did."""
     system = "You are an agricultural water advisor for Karnataka farmers. Reply with JSON only."
     errors = []
     if not GROQ_KEY and not GEMINI_KEY:
         errors.append("No GROQ_API_KEY or GEMINI_API_KEY found (check your .env file)")
+        print(f"LLM unavailable: no API key configured (Groq model={GROQ_MODEL}, Gemini model={GEMINI_MODEL})")
     if GROQ_KEY:
         # try strict JSON mode first; if Groq rejects the output, retry in plain mode and parse ourselves
         for json_mode in (True, False):
@@ -105,11 +115,20 @@ def call_llm(prompt):
                 )
                 r.raise_for_status()
                 data = _parse_json(r.json()["choices"][0]["message"]["content"])
-                return data, {"ok": True, "provider": "groq", "error": None}
+                attempt = "json" if json_mode else "plain"
+                print(f"LLM used: provider=groq model={GROQ_MODEL} attempt={attempt}")
+                return data, {
+                    "ok": True,
+                    "provider": "groq",
+                    "model": GROQ_MODEL,
+                    "error": None,
+                    "failures": errors.copy(),
+                }
             except Exception as e:
-                detail = r.text[:200] if r is not None else ""
-                errors.append(f"groq({'json' if json_mode else 'plain'}): {e} {detail}")
-                print("Groq failed:", errors[-1])
+                detail = _llm_error_message(r, e)
+                attempt = "json" if json_mode else "plain"
+                errors.append(f"groq model={GROQ_MODEL} attempt={attempt}: {detail}")
+                print(f"LLM failed: provider=groq model={GROQ_MODEL} attempt={attempt} error={detail}")
     if GEMINI_KEY:
         r = None
         try:
@@ -124,12 +143,27 @@ def call_llm(prompt):
             )
             r.raise_for_status()
             text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-            return _parse_json(text), {"ok": True, "provider": "gemini", "error": None}
+            result = _parse_json(text)
+            print(f"LLM used: provider=gemini model={GEMINI_MODEL}")
+            return result, {
+                "ok": True,
+                "provider": "gemini",
+                "model": GEMINI_MODEL,
+                "error": None,
+                "failures": errors.copy(),
+            }
         except Exception as e:
-            body = r.text[:200] if r is not None else ""
-            errors.append(f"gemini: {e} {body}")
-            print("Gemini failed:", errors[-1])
-    return None, {"ok": False, "provider": None, "error": " | ".join(errors)}
+            detail = _llm_error_message(r, e)
+            errors.append(f"gemini model={GEMINI_MODEL}: {detail}")
+            print(f"LLM failed: provider=gemini model={GEMINI_MODEL} error={detail}")
+    print("LLM unavailable: no configured model succeeded")
+    return None, {
+        "ok": False,
+        "provider": None,
+        "model": None,
+        "error": " | ".join(errors),
+        "failures": errors.copy(),
+    }
 
 
 def build_prompt(ctx):

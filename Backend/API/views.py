@@ -1,4 +1,5 @@
 import json
+import math
 from datetime import date
 from pathlib import Path
 from statistics import mean
@@ -271,3 +272,351 @@ def core(request):
         "schemes_note": "AI-generated suggestions. Please confirm details at your nearest Raitha Samparka Kendra or agriculture office.",
     }
     return Response(a)
+
+
+_CROP_LABELS = {
+    "jowar (sorghum)": "Jowar (Sorghum)",
+    "cotton & bt cotton": "Cotton & Bt Cotton",
+    "pulses (bengal gram/tur)": "Pulses (Bengal Gram/Tur)",
+    "sugarcane": "Sugarcane",
+    "sunflower": "Sunflower",
+    "soyabean": "Soyabean",
+    "wheat": "Wheat",
+    "bajra": "Bajra",
+    "ragi (finger millet)": "Ragi (Finger Millet)",
+    "maize": "Maize",
+    "groundnut": "Groundnut",
+    "grapes": "Grapes",
+    "pomegranates": "Pomegranates",
+    "vegetables (capsicum/tomatoes)": "Vegetables (Capsicum/Tomatoes)",
+    "rice (paddy)": "Rice (Paddy)",
+    "coconut": "Coconut",
+    "tobacco": "Tobacco",
+    "coffee (arabica & robusta)": "Coffee (Arabica & Robusta)",
+    "pepper & cardamom (spices)": "Pepper & Cardamom (Spices)",
+    "arecanut": "Arecanut",
+    "coastal paddy": "Coastal Paddy",
+    "cashew": "Cashew",
+}
+
+
+def _finite_number(value, field, *, required=False, minimum=None):
+    if value in (None, ""):
+        if required:
+            raise ValueError(f"{field} is required")
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a number") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{field} must be a finite number")
+    if minimum is not None and number < minimum:
+        raise ValueError(f"{field} must be at least {minimum}")
+    return number
+
+
+def _storage_estimates(data):
+    borewell = data.get("borewell") or {}
+    pond = data.get("pond") or {}
+    sources = {str(source).strip().lower() for source in data.get("sources", [])}
+
+    def fill_fraction(value):
+        fill = _finite_number(value, "fill percentage", minimum=0)
+        if fill is None:
+            return 0
+        if fill > 100:
+            raise ValueError("fill percentage must not exceed 100")
+        return fill / 100
+
+    borewell_storage = 0
+    if "borewell" in sources:
+        diameter = _finite_number(borewell.get("dia"), "borewell diameter", minimum=0)
+        depth = _finite_number(borewell.get("depth"), "borewell water depth", minimum=0)
+        fill = fill_fraction(borewell.get("fill"))
+        if diameter and depth and fill:
+            borewell_storage = math.pi * (diameter / 24) ** 2 * depth * 28.3168 * fill / 1000
+
+    pond_storage = 0
+    if "farm pond" in sources:
+        length = _finite_number(pond.get("len"), "pond length", minimum=0)
+        breadth = _finite_number(pond.get("brd"), "pond breadth", minimum=0)
+        depth = _finite_number(pond.get("dep"), "pond water depth", minimum=0)
+        fill = fill_fraction(pond.get("fill"))
+        if length and breadth and depth and fill:
+            pond_storage = length * breadth * depth * 28.3168 * fill / 1000
+    return borewell_storage, pond_storage
+
+
+def _crop_categories(crop):
+    categories = {crop}
+    aliases = {
+        "rice (paddy)": {"paddy"},
+        "coastal paddy": {"paddy"},
+        "pulses (bengal gram/tur)": {"pulses"},
+        "ragi (finger millet)": {"ragi"},
+        "jowar (sorghum)": {"jowar"},
+    }
+    categories.update(aliases.get(crop, set()))
+    return categories
+
+
+def _soil_categories(soil):
+    if "black" in soil:
+        return {"black"}
+    if "red" in soil:
+        return {"red"}
+    if "laterite" in soil:
+        return {"laterite"}
+    if "sand" in soil:
+        return {"sandy", "loamy"}
+    return {soil}
+
+
+def _method_matches(method, crop, soil, sources):
+    for field, categories in (
+        ("crops", _crop_categories(crop)),
+        ("soils", _soil_categories(soil)),
+        ("water_sources", sources),
+    ):
+        allowed = {str(value).strip().lower() for value in method.get(field, [])}
+        if allowed and "all" not in allowed and not allowed.intersection(categories):
+            return False
+    return True
+
+
+def _scheme_suggestions():
+    return [
+        {
+            "name": "Micro-irrigation support",
+            "description": "Ask whether current government programmes support eligible drip or sprinkler equipment. Assistance and availability depend on current rules.",
+            "who_can_apply": "Eligibility depends on the farmer, crop, land records and the programme rules.",
+            "how_to_apply": "Check with your Raitha Samparka Kendra or taluk agriculture office before buying equipment.",
+            "url": "https://pmksy.gov.in/",
+        },
+        {
+            "name": "Farm pond and water-conservation support",
+            "description": "Ask about current support for farm ponds, watershed work or rainwater harvesting. Local availability and approval requirements can vary.",
+            "who_can_apply": "Eligibility depends on the local programme and the proposed work.",
+            "how_to_apply": "Ask your Raitha Samparka Kendra or taluk agriculture office about active programmes.",
+            "url": "https://raitamitra.karnataka.gov.in/",
+        },
+    ]
+
+
+@api_view(["GET"])
+def planner_catalog(request):
+    """Return the crop references and unit costs used by the planner."""
+    crops = []
+    for crop, values in _RAW_WATER.items():
+        crops.append({
+            "crop": _CROP_LABELS.get(crop, crop.title()),
+            "water_limit_cubic_meters": values["water_limit_cubic_meters"],
+            "water_limit_mm": values.get("water_limit_mm"),
+            "cultivation_cost_inr_per_acre": CROP_COST.get(crop),
+        })
+    return Response({"crops": crops})
+
+
+@api_view(["POST"])
+def planner_plan(request):
+    """Generate a reference-based water budget and use an LLM to rank actions."""
+    data = request.data
+    try:
+        crop = str(data.get("crop") or "").strip().lower()
+        if crop not in CROP_WATER:
+            raise ValueError(f"Unknown crop '{data.get('crop', '')}'")
+
+        acres = _finite_number(data.get("acres"), "acres", required=True, minimum=0.1)
+        budget = _finite_number(data.get("budget"), "budget", minimum=0)
+        reserve = _finite_number(data.get("reserve_m3"), "reserve_m3", minimum=0)
+        soil = str(data.get("soil") or "").strip().lower()
+        if not soil:
+            raise ValueError("soil is required")
+
+        selected_sources = data.get("sources")
+        if not isinstance(selected_sources, list):
+            selected_sources = [data.get("water_source")] if data.get("water_source") else []
+        sources = {str(source).strip().lower() for source in selected_sources if str(source).strip()}
+        if not sources:
+            raise ValueError("At least one water source is required")
+        if not all(source in {"borewell", "canal", "rain-fed", "farm pond"} for source in sources):
+            raise ValueError("One or more water sources are not supported")
+
+        borewell_storage, pond_storage = _storage_estimates({**data, "sources": sources})
+    except ValueError as error:
+        return Response({"error": str(error)}, status=400)
+
+    need = CROP_WATER[crop] * acres
+    methods = [
+        method for method in METHODS
+        if _method_matches(method, crop, soil, sources)
+    ]
+    methods.sort(key=lambda method: method.get("saving_pct", 0), reverse=True)
+
+    advisor_info = {
+        "ok": False,
+        "provider": None,
+        "model": None,
+        "error": "No eligible actions matched the farm details",
+        "failures": [],
+    }
+    advised_methods = []
+    if methods:
+        context = {
+            "input": {
+                "crop": _CROP_LABELS.get(crop, crop.title()),
+                "acres": acres,
+                "soil": soil,
+                "water_sources": sorted(sources),
+            },
+            "rain": {"rain_next_mm": None},
+            "need_m3": round(need),
+            "reserve_m3": reserve,
+            "budget_inr": budget,
+            "candidates": [
+                {
+                    "id": method["id"],
+                    "name": method["name"],
+                    "saving_pct": method["saving_pct"],
+                    "total_cost_inr": round(method["cost_per_acre_inr"] * acres),
+                }
+                for method in methods
+            ],
+        }
+        advice, advisor_info = get_advice(context)
+        if isinstance(advice, dict) and isinstance(advice.get("steps"), list):
+            method_by_id = {method["id"]: method for method in methods}
+            seen = set()
+            for step in advice["steps"]:
+                if not isinstance(step, dict):
+                    continue
+                method = method_by_id.get(step.get("method_id"))
+                if method and method["id"] not in seen:
+                    advised_methods.append((method, str(step.get("reason") or method.get("description", ""))))
+                    seen.add(method["id"])
+                    if len(advised_methods) == 5:
+                        break
+        if advisor_info.get("ok") and advised_methods:
+            print(f"Planner used: provider={advisor_info['provider']} model={advisor_info['model']}")
+        elif advisor_info.get("ok"):
+            advisor_info["used_for_actions"] = False
+            advisor_info["error"] = "The model returned no valid actions; reference-based ranking was used"
+            print(f"Planner fallback: provider={advisor_info['provider']} model={advisor_info['model']} returned no valid actions")
+        else:
+            print(f"Planner fallback: LLM unavailable; {advisor_info.get('error') or 'no model succeeded'}")
+    if not advised_methods:
+        advised_methods = [(method, method.get("description", "")) for method in methods[:5]]
+    advisor_info["used_for_actions"] = bool(advisor_info.get("ok") and advised_methods and not advisor_info.get("error"))
+
+    remaining = need
+    remaining_budget = budget
+    affordable_steps, not_affordable_steps = [], []
+    for priority, (method, reason) in enumerate(advised_methods, 1):
+        cost = round(method["cost_per_acre_inr"] * acres)
+        affordable = budget is None or cost <= remaining_budget
+        potential_saving = remaining * method["saving_pct"] / 100
+        saved = potential_saving if affordable else 0
+        if affordable:
+            remaining -= saved
+            if remaining_budget is not None:
+                remaining_budget -= cost
+        step = {
+            "priority": priority,
+            "method_id": method["id"],
+            "method": method["name"],
+            "reason": reason,
+            "water_saved_m3": round(saved),
+            "potential_water_saved_m3": round(potential_saving),
+            "total_cost_inr": cost,
+        }
+        (affordable_steps if affordable else not_affordable_steps).append(step)
+
+    after_plan = round(remaining)
+    verdict = "water_data_needed" if reserve is None else (
+        "viable" if reserve >= after_plan else
+        "borderline" if reserve >= after_plan * 0.7 else
+        "not_viable"
+    )
+    alternative = None
+    if reserve is not None and reserve < after_plan:
+        lighter_crops = [
+            (name, water) for name, water in CROP_WATER.items()
+            if name != crop and water < CROP_WATER[crop]
+        ]
+        if lighter_crops:
+            name, water = min(lighter_crops, key=lambda item: item[1])
+            alternative = {
+                "name": _CROP_LABELS.get(name, name.title()),
+                "reason": (
+                    "The crop reference shows a lower seasonal water requirement. "
+                    "This comparison does not account for soil, season, yield or market price."
+                ),
+            }
+
+    status_messages = {
+        "viable": "The entered seasonal allocation covers the modelled post-plan water requirement. Confirm the reserve is available for this field and season.",
+        "borderline": "The entered seasonal allocation is close to the modelled post-plan requirement. Review the plan with a local agriculture advisor.",
+        "not_viable": "The modelled post-plan requirement is higher than the entered seasonal allocation. Consider lower-water options and seek local advice.",
+        "water_data_needed": "Enter a realistic seasonal water allocation to assess viability. Measured standing storage is shown separately.",
+    }
+    spent = sum(step["total_cost_inr"] for step in affordable_steps)
+    cultivation_cost = CROP_COST.get(crop)
+    crop_name = _CROP_LABELS.get(crop, crop.title())
+    water_budget = {
+        "need_m3": round(need),
+        "after_plan_m3": after_plan,
+        "plan_cost_inr": spent,
+        "savings_m3": round(need - remaining),
+    }
+    if reserve is not None:
+        water_budget["reserve_m3"] = reserve
+    if budget is not None:
+        water_budget["budget_inr"] = budget
+    if borewell_storage + pond_storage > 0:
+        water_budget["estimated_storage_m3"] = round(borewell_storage + pond_storage, 2)
+    if borewell_storage > 0:
+        water_budget["borewell_storage_m3"] = round(borewell_storage, 2)
+    if pond_storage > 0:
+        water_budget["pond_storage_m3"] = round(pond_storage, 2)
+
+    return Response({
+        "mode": "backend",
+        "generated_at": date.today().isoformat(),
+        "verdict": verdict,
+        "verdict_message": status_messages[verdict],
+        "summary": (
+            f"Backend planning estimate for {crop_name} across {acres:g} acres. "
+            f"Seasonal crop-water reference need is about {round(need):,} m³. "
+            "Weather and rain-capture data are shown separately."
+        ),
+        "rain": {},
+        "rain_chart": [],
+        "crop": {
+            "name": crop_name,
+            "cultivation_cost_inr": round(cultivation_cost * acres) if cultivation_cost is not None else None,
+        },
+        "water_budget": water_budget,
+        "affordable_steps": affordable_steps,
+        "not_affordable_steps": not_affordable_steps,
+        **({"alternative_crop": alternative} if alternative is not None else {}),
+        "advisor": advisor_info,
+        "needs_support": verdict == "not_viable" or bool(not_affordable_steps),
+        "schemes": _scheme_suggestions(),
+        "schemes_note": (
+            "These are programme areas to investigate, not confirmation of current eligibility "
+            "or an active subsidy. Confirm current details with the official portal or local agriculture office."
+        ),
+        "demo_disclaimer": (
+            "Crop-water references, method costs and savings are planning estimates from the "
+            "backend reference data, not verified field measurements or guaranteed outcomes. "
+            "Confirm local conditions and costs before making decisions."
+        ),
+        "inputs_used": {
+            "crop": crop_name,
+            "acres": acres,
+            "soil": soil,
+            "water_sources": sorted(sources),
+            "budget_inr": budget,
+        },
+    })

@@ -1,0 +1,12 @@
+{
+  "name": "Water-Saver Planner",
+  "short_name": "Water Saver",
+  "description": "Field-level water planning for farmers in Karnataka.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7f1",
+  "theme_color": "#0e3b2c",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
