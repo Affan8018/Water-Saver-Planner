@@ -1,0 +1,90 @@
+[
+  {
+    "id": "drip",
+    "name": "Drip irrigation",
+    "crops": ["all"],
+    "soils": ["all"],
+    "water_sources": ["borewell", "canal", "farm pond"],
+    "saving_pct": 40,
+    "cost_per_acre_inr": 45000,
+    "cost_inr": "₹40-50k/acre",
+    "description": "Delivers water drop by drop at the roots, cutting evaporation and runoff."
+  },
+  {
+    "id": "mulching",
+    "name": "Mulching (straw or crop residue)",
+    "crops": ["all"],
+    "soils": ["all"],
+    "water_sources": ["all"],
+    "saving_pct": 20,
+    "cost_per_acre_inr": 3000,
+    "cost_inr": "₹2-4k/acre",
+    "description": "Covers the soil to reduce evaporation and keep moisture in."
+  },
+  {
+    "id": "rain_scheduling",
+    "name": "Irrigate around rain forecasts",
+    "crops": ["all"],
+    "soils": ["all"],
+    "water_sources": ["borewell", "canal", "farm pond"],
+    "saving_pct": 10,
+    "cost_per_acre_inr": 0,
+    "cost_inr": "Free",
+    "description": "Skip or delay irrigation when rain is expected in the next few days."
+  },
+  {
+    "id": "farm_pond",
+    "name": "Farm pond (runoff harvesting)",
+    "crops": ["all"],
+    "soils": ["black", "red", "loamy"],
+    "water_sources": ["rain-fed", "borewell"],
+    "saving_pct": 15,
+    "cost_per_acre_inr": 25000,
+    "cost_inr": "₹20-30k/acre",
+    "description": "Collects rain runoff for use as protective irrigation in dry spells."
+  },
+  {
+    "id": "alternate_wetting_drying",
+    "name": "Alternate wetting and drying",
+    "crops": ["paddy"],
+    "soils": ["all"],
+    "water_sources": ["borewell", "canal"],
+    "saving_pct": 25,
+    "cost_per_acre_inr": 1000,
+    "cost_inr": "₹1k/acre",
+    "description": "Let the field dry for a few days between irrigations instead of keeping it flooded."
+  },
+  {
+    "id": "sprinkler",
+    "name": "Sprinkler irrigation",
+    "crops": ["ragi", "jowar", "groundnut", "maize", "pulses"],
+    "soils": ["red", "sandy", "loamy"],
+    "water_sources": ["borewell", "canal", "farm pond"],
+    "saving_pct": 30,
+    "cost_per_acre_inr": 20000,
+    "cost_inr": "₹15-25k/acre",
+    "description": "Sprays water like rain, using less than flood irrigation."
+  },
+  {
+    "id": "contour_bunding",
+    "name": "Contour bunding",
+    "crops": ["all"],
+    "soils": ["black", "red", "laterite"],
+    "water_sources": ["rain-fed"],
+    "saving_pct": 15,
+    "cost_per_acre_inr": 6000,
+    "cost_inr": "₹5-8k/acre",
+    "description": "Low earth ridges along the slope slow runoff so more rain soaks in."
+  },
+  {
+    "id": "terracing",
+    "name": "Terracing (step farming)",
+    "crops": ["all"],
+    "soils": ["red", "laterite"],
+    "water_sources": ["rain-fed"],
+    "saving_pct": 20,
+    "cost_per_acre_inr": 30000,
+    "cost_inr": "₹25-35k/acre",
+    "description": "Turns sloping land into steps so rain stays on the field. Only for sloped land."
+  }
+]

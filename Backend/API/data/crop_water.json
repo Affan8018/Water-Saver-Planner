@@ -1,0 +1,223 @@
+{
+  "jowar (sorghum)": {
+    "water_limit_cubic_meters": {
+      "min": 320,
+      "max": 440
+    },
+    "water_limit_mm": {
+      "min": 80,
+      "max": 110
+    }
+  },
+  "cotton & bt cotton": {
+    "water_limit_cubic_meters": {
+      "min": 560,
+      "max": 720
+    },
+    "water_limit_mm": {
+      "min": 140,
+      "max": 180
+    }
+  },
+  "pulses (bengal gram/tur)": {
+    "water_limit_cubic_meters": {
+      "min": 280,
+      "max": 360
+    },
+    "water_limit_mm": {
+      "min": 70,
+      "max": 90
+    }
+  },
+  "sugarcane": {
+    "water_limit_cubic_meters": {
+      "min": 1200,
+      "max": 2000
+    },
+    "water_limit_mm": {
+      "min": 240,
+      "max": 400
+    }
+  },
+  "sunflower": {
+    "water_limit_cubic_meters": {
+      "min": 400,
+      "max": 520
+    },
+    "water_limit_mm": {
+      "min": 100,
+      "max": 130
+    }
+  },
+  "soyabean": {
+    "water_limit_cubic_meters": {
+      "min": 360,
+      "max": 480
+    },
+    "water_limit_mm": {
+      "min": 90,
+      "max": 120
+    }
+  },
+  "wheat": {
+    "water_limit_cubic_meters": {
+      "min": 360,
+      "max": 480
+    },
+    "water_limit_mm": {
+      "min": 90,
+      "max": 120
+    }
+  },
+  "bajra": {
+    "water_limit_cubic_meters": {
+      "min": 200,
+      "max": 280
+    },
+    "water_limit_mm": {
+      "min": 50,
+      "max": 70
+    }
+  },
+  "ragi (finger millet)": {
+    "water_limit_cubic_meters": {
+      "min": 280,
+      "max": 360
+    },
+    "water_limit_mm": {
+      "min": 70,
+      "max": 90
+    }
+  },
+  "maize": {
+    "water_limit_cubic_meters": {
+      "min": 400,
+      "max": 600
+    },
+    "water_limit_mm": {
+      "min": 100,
+      "max": 150
+    }
+  },
+  "groundnut": {
+    "water_limit_cubic_meters": {
+      "min": 400,
+      "max": 560
+    },
+    "water_limit_mm": {
+      "min": 100,
+      "max": 140
+    }
+  },
+  "grapes": {
+    "water_limit_cubic_meters": {
+      "min": 480,
+      "max": 720
+    },
+    "water_limit_mm": {
+      "min": 120,
+      "max": 180
+    }
+  },
+  "pomegranates": {
+    "water_limit_cubic_meters": {
+      "min": 400,
+      "max": 600
+    },
+    "water_limit_mm": {
+      "min": 100,
+      "max": 150
+    }
+  },
+  "vegetables (capsicum/tomatoes)": {
+    "water_limit_cubic_meters": {
+      "min": 320,
+      "max": 480
+    },
+    "water_limit_mm": {
+      "min": 80,
+      "max": 120
+    }
+  },
+  "rice (paddy)": {
+    "water_limit_cubic_meters": {
+      "min": 960,
+      "max": 1200
+    },
+    "water_limit_mm": {
+      "min": 240,
+      "max": 300
+    }
+  },
+  "coconut": {
+    "water_limit_cubic_meters": {
+      "min": 640,
+      "max": 960
+    },
+    "water_limit_mm": {
+      "min": 160,
+      "max": 240
+    }
+  },
+  "tobacco": {
+    "water_limit_cubic_meters": {
+      "min": 320,
+      "max": 440
+    },
+    "water_limit_mm": {
+      "min": 80,
+      "max": 110
+    }
+  },
+  "coffee (arabica & robusta)": {
+    "water_limit_cubic_meters": {
+      "min": 800,
+      "max": 960
+    },
+    "water_limit_mm": {
+      "min": 200,
+      "max": 240
+    }
+  },
+  "pepper & cardamom (spices)": {
+    "water_limit_cubic_meters": {
+      "min": 960,
+      "max": 1200
+    },
+    "water_limit_mm": {
+      "min": 240,
+      "max": 300
+    }
+  },
+  "arecanut": {
+    "water_limit_cubic_meters": {
+      "min": 960,
+      "max": 1280
+    },
+    "water_limit_mm": {
+      "min": 240,
+      "max": 320
+    }
+  },
+  "coastal paddy": {
+    "water_limit_cubic_meters": {
+      "min": 960,
+      "max": 1200
+    },
+    "water_limit_mm": {
+      "min": 240,
+      "max": 300
+    }
+  },
+  "cashew": {
+    "water_limit_cubic_meters": {
+      "min": 480,
+      "max": 640
+    },
+    "water_limit_mm": {
+      "min": 120,
+      "max": 160
+    }
+  }
+}
+
