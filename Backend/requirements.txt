@@ -7,6 +7,7 @@ Django==6.1.2
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
 flatbuffers==25.9.23
+gunicorn==27.0.1
 h11==0.16.0
 idna==3.20
 jh2==5.0.15
