@@ -11,6 +11,12 @@ from .api import get_advice, get_rain, get_schemes  # get_rain returns the Open-
 
 DATA_DIR = Path(__file__).parent / "data"
 
+
+@api_view(["GET"])
+def health_check(request):
+    return Response({"status": "ok"})
+
+
 M3_PER_MM_PER_ACRE = 4.047
 RAIN_EFFICIENCY = 0.7  # not all forecast rain is usable by the crop
 # Crop water need already includes what normal season rain supplies, so only the rest

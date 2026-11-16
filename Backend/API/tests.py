@@ -9,6 +9,12 @@ class PlannerApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
 
+    def test_health_check_returns_ok(self):
+        response = self.client.get('/health/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok'})
+
     @patch('API.api.GROQ_KEY', 'groq-test-key')
     @patch('API.api.GROQ_MODEL', 'groq-test-model')
     @patch('API.api.GEMINI_KEY', 'gemini-test-key')
